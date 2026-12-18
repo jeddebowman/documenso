@@ -153,6 +153,7 @@ export const EnvelopeDistributeDialog = ({
         envelope.fields.map((field) => ({
           id: field.id,
           envelopeItemId: field.envelopeItemId,
+          fieldMeta: field.fieldMeta,
           page: field.page,
           positionX: Number(field.positionX),
           positionY: Number(field.positionY),

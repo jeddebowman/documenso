@@ -177,6 +177,10 @@ export const findEnvelopeCanvasGroupsInBox = (stage: Konva.Stage, groupName: str
     .find(`.${groupName}`)
     .filter(
       (node): node is Konva.Group =>
-        node instanceof Konva.Group && node.draggable() && Konva.Util.haveIntersection(box, node.getClientRect()),
+        node instanceof Konva.Group &&
+        node.draggable() &&
+        Konva.Util.haveIntersection(box, node.getClientRect()) &&
+        (!node.findOne('.field-option') ||
+          node.find('.field-option').some((option) => Konva.Util.haveIntersection(box, option.getClientRect()))),
     );
 };

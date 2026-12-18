@@ -4,9 +4,8 @@ import {
   ZRadioFieldMeta,
 } from '@documenso/lib/types/field-meta';
 import { Checkbox } from '@documenso/ui/primitives/checkbox';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@documenso/ui/primitives/form/form';
+import { Form, FormControl, FormField, FormItem } from '@documenso/ui/primitives/form/form';
 import { Input } from '@documenso/ui/primitives/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@documenso/ui/primitives/select';
 import { Separator } from '@documenso/ui/primitives/separator';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -14,18 +13,17 @@ import { PlusIcon, Trash } from 'lucide-react';
 import { useEffect } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
-
 import {
   EditorGenericFontSizeField,
   EditorGenericHideLabelField,
   EditorGenericReadOnlyField,
   EditorGenericRequiredField,
 } from './editor-field-generic-field-forms';
+import { EditorOptionLayout } from './editor-option-layout';
 
 const ZRadioFieldFormSchema = ZRadioFieldMeta.pick({
   label: true,
   hideLabel: true,
-  direction: true,
   values: true,
   required: true,
   readOnly: true,
@@ -70,7 +68,6 @@ export const EditorFieldRadioForm = ({
       values: value.values || [{ id: 1, checked: false, value: t`Default value` }],
       required: value.required || false,
       readOnly: value.readOnly || false,
-      direction: value.direction || 'vertical',
       fontSize: value.fontSize || DEFAULT_FIELD_FONT_SIZE,
     },
   });
@@ -105,7 +102,7 @@ export const EditorFieldRadioForm = ({
 
     if (validatedFormValues.success) {
       onValueChange({
-        type: 'radio',
+        ...value,
         ...validatedFormValues.data,
       });
     }
@@ -117,36 +114,7 @@ export const EditorFieldRadioForm = ({
         <fieldset className="flex flex-col gap-2">
           <EditorGenericFontSizeField formControl={form.control} />
 
-          <FormField
-            control={form.control}
-            name="direction"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  <Trans>Direction</Trans>
-                </FormLabel>
-                <FormControl>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger
-                      data-testid="field-form-direction"
-                      className="w-full bg-background text-muted-foreground"
-                    >
-                      <SelectValue placeholder={t`Select direction`} />
-                    </SelectTrigger>
-                    <SelectContent position="popper">
-                      <SelectItem value="vertical">
-                        <Trans>Vertical</Trans>
-                      </SelectItem>
-                      <SelectItem value="horizontal">
-                        <Trans>Horizontal</Trans>
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          <EditorOptionLayout value={value} onChange={(changes) => onValueChange({ ...value, ...changes })} />
 
           <EditorGenericRequiredField formControl={form.control} />
 
@@ -171,7 +139,7 @@ export const EditorFieldRadioForm = ({
 
             <ul className="space-y-2">
               {(formValues.values || []).map((value, index) => (
-                <li key={`radio-value-${index}`} className="flex flex-row items-center gap-2">
+                <li key={value.id} className="flex flex-row items-center gap-2">
                   <FormField
                     control={form.control}
                     name={`values.${index}.checked`}

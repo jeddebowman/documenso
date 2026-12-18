@@ -1,8 +1,8 @@
 import Konva from 'konva';
 import { match } from 'ts-pattern';
-
 import { DEFAULT_STANDARD_FONT_SIZE } from '../../constants/pdf';
 import type { TRadioFieldMeta } from '../../types/field-meta';
+import { arrangeOptions } from './arrange-options';
 import {
   createFieldHoverInteraction,
   konvaTextFill,
@@ -195,7 +195,9 @@ export const renderRadioFieldElement = (field: FieldToRender, options: RenderFie
     }
   });
 
-  if (color !== 'readOnly' && mode !== 'export') {
+  if (radioMeta?.hideLabel || radioMeta?.optionLayout) {
+    arrangeOptions(fieldGroup, fieldRect, radioMeta, options);
+  } else if (color !== 'readOnly' && mode !== 'export') {
     createFieldHoverInteraction({ fieldGroup, fieldRect, options });
   }
 

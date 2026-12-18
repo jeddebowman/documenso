@@ -136,6 +136,13 @@ export const createSpinner = ({ fieldWidth, fieldHeight }: { fieldWidth: number;
  * Shows or hides the loading spinner on a rendered field.
  */
 export const syncFieldSpinner = (fieldGroup: Konva.Group, isSigning: boolean) => {
+  const items = fieldGroup.find<Konva.Group>('.field-option');
+  if (items.length) {
+    for (const item of items) {
+      syncFieldSpinner(item, isSigning);
+    }
+    return;
+  }
   const existingSpinner = fieldGroup.findOne(`.${FIELD_SPINNER_NAME}`);
 
   if (!isSigning) {
@@ -181,6 +188,13 @@ export const syncFieldGroupHighlight = (
   level: FieldGroupHighlightLevel | null,
   { isAnimated = true }: SyncFieldGroupHighlightOptions = {},
 ) => {
+  const items = fieldGroup.find<Konva.Group>('.field-option');
+  if (items.length) {
+    for (const item of items) {
+      syncFieldGroupHighlight(item, level, { isAnimated });
+    }
+    return;
+  }
   const existingHighlight = fieldGroup.findOne(`.${FIELD_GROUP_HIGHLIGHT_NAME}`);
 
   if (!level) {

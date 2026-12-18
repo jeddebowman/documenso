@@ -33,7 +33,11 @@ import {
   type TEnvelopeEditorSurface,
 } from '../fixtures/envelope-editor';
 import { expectToastTextToBeVisible } from '../fixtures/generic';
-import { getKonvaElementCountForPage, getKonvaFieldGroupHighlightAt } from '../fixtures/konva';
+import {
+  getKonvaElementCountForPage,
+  getKonvaFieldGroupHighlightAt,
+  getKonvaNodeClientRectForPage,
+} from '../fixtures/konva';
 
 type TFlowResult = {
   externalId: string;
@@ -192,7 +196,8 @@ const runAdvancedSectionFlow = async (surface: TEnvelopeEditorSurface): Promise<
   await openFieldSettingsAdvancedSection(root);
   await expect(getFieldSettingsExternalIdInput(root)).toHaveValue(ADVANCED_VALUES.externalId);
 
-  await selectFieldOnCanvas(root, POSITIONS.rowThree);
+  const checkbox = await getKonvaNodeClientRectForPage(root, 1, '.checkbox-square');
+  await selectFieldOnCanvas(root, { x: checkbox.x + checkbox.width / 2, y: checkbox.y + checkbox.height / 2 });
   await expect(getFieldSettingsHideLabelCheckbox(root)).toHaveAttribute('data-state', 'checked');
 
   return { externalId };

@@ -1,3 +1,5 @@
+import { ZOptionLayout } from '../types/field-meta';
+
 /**
  * Utilities for detecting overlapping fields in the envelope editor.
  *
@@ -25,6 +27,7 @@ type OverlapFieldInput = {
    * Use the client-side `formId` in the editor, or the database `id` elsewhere.
    */
   id: string | number;
+  fieldMeta?: unknown;
   envelopeItemId: string;
   page: number;
   positionX: number;
@@ -47,7 +50,7 @@ export type TFieldOverlapPair<T extends OverlapFieldInput> = {
  *
  * Returns 0 when the fields do not intersect.
  */
-const getIntersectionArea = (fieldA: OverlapFieldInput, fieldB: OverlapFieldInput): number => {
+const getIntersectionArea = (fieldA: Bounds, fieldB: Bounds): number => {
   const overlapX = Math.max(
     0,
     Math.min(fieldA.positionX + fieldA.width, fieldB.positionX + fieldB.width) -
@@ -61,6 +64,25 @@ const getIntersectionArea = (fieldA: OverlapFieldInput, fieldB: OverlapFieldInpu
   );
 
   return overlapX * overlapY;
+};
+
+type Bounds = Pick<OverlapFieldInput, 'positionX' | 'positionY' | 'width' | 'height'>;
+
+const occupiedBoxes = (field: OverlapFieldInput): Bounds[] => {
+  const meta = field.fieldMeta;
+  if (!meta || typeof meta !== 'object' || !('optionLayout' in meta)) {
+    return [field];
+  }
+  const layout = ZOptionLayout.safeParse(meta.optionLayout);
+  if (!layout.success || !layout.data?.boxes.length) {
+    return [field];
+  }
+  return layout.data.boxes.map((box) => ({
+    positionX: field.positionX + box.x * field.width,
+    positionY: field.positionY + box.y * field.height,
+    width: box.width * field.width,
+    height: box.height * field.height,
+  }));
 };
 
 /**
@@ -78,6 +100,7 @@ export const getOverlappingFieldPairs = <T extends OverlapFieldInput>(
   threshold: number = FIELD_OVERLAP_THRESHOLD,
 ): TFieldOverlapPair<T>[] => {
   const pairs: TFieldOverlapPair<T>[] = [];
+  const boxes = fields.map(occupiedBoxes);
 
   for (let i = 0; i < fields.length; i++) {
     for (let j = i + 1; j < fields.length; j++) {
@@ -88,22 +111,21 @@ export const getOverlappingFieldPairs = <T extends OverlapFieldInput>(
         continue;
       }
 
-      const fieldAArea = fieldA.width * fieldA.height;
-      const fieldBArea = fieldB.width * fieldB.height;
-
-      if (fieldAArea <= 0 || fieldBArea <= 0) {
+      if (!getIntersectionArea(fieldA, fieldB)) {
         continue;
       }
 
-      const intersectionArea = getIntersectionArea(fieldA, fieldB);
-
-      if (intersectionArea <= 0) {
-        continue;
+      let overlapRatio = 0;
+      for (const a of boxes[i]) {
+        for (const b of boxes[j]) {
+          const minArea = Math.min(a.width * a.height, b.width * b.height);
+          if (minArea > 0) {
+            overlapRatio = Math.max(overlapRatio, getIntersectionArea(a, b) / minArea);
+          }
+        }
       }
 
-      const overlapRatio = intersectionArea / Math.min(fieldAArea, fieldBArea);
-
-      if (overlapRatio >= threshold) {
+      if (overlapRatio > 0 && overlapRatio >= threshold) {
         pairs.push({ fieldA, fieldB, overlapRatio });
       }
     }

@@ -72,7 +72,7 @@ export const useEditorFormArray = <TItem extends EditorItem, TSource>({
     resolver: zodResolver(z.object({ items: z.array(schema) })) as Resolver<EditorFormArrayValues>,
   });
 
-  const { append, remove, update, fields } = useFieldArray({
+  const { append, remove, update, fields, replace } = useFieldArray({
     control: form.control,
     name: 'items',
     keyName: 'react-hook-form-id',
@@ -189,6 +189,7 @@ export const useEditorFormArray = <TItem extends EditorItem, TSource>({
     getItems,
     findItem,
     appendItems,
+    replaceItems: replace,
     removeByFormId,
     updateByFormId,
     triggerChange,

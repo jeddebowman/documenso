@@ -17,7 +17,6 @@ import {
 } from '@documenso/ui/primitives/form/form';
 import { Input } from '@documenso/ui/primitives/input';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { msg } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ChevronDownIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -75,11 +74,11 @@ export const EditorFieldAdvancedForm = ({
           .string()
           .max(FIELD_GROUP_ID_MAX_LENGTH)
           .refine((groupId) => !conflictingGroupIds.includes(groupId), {
-            message: msg`This group ID is used by fields of a different type or recipient`.id,
+            message: t`This group ID is used by fields of a different type or recipient`,
           }),
         externalId: z.string().max(FIELD_EXTERNAL_ID_MAX_LENGTH),
       }),
-    [conflictingGroupIds],
+    [conflictingGroupIds, t],
   );
 
   type TEditorFieldAdvancedFormSchema = z.infer<typeof ZEditorFieldAdvancedFormSchema>;

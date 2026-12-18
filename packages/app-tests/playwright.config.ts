@@ -61,7 +61,7 @@ export default defineConfig({
         {
           name: '__disable_animations',
           value: 'true',
-          domain: 'localhost',
+          domain: new URL(process.env.NEXT_PUBLIC_WEBAPP_URL || 'http://localhost:3000').hostname,
           path: '/',
           expires: -1,
           httpOnly: false,

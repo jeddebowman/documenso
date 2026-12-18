@@ -19,7 +19,7 @@ import { useLingui } from '@lingui/react/macro';
 import type { FieldType } from '@prisma/client';
 import Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { EnvelopeCanvas, EnvelopeCanvasBox } from './envelope-canvas-types';
 import { ENVELOPE_CANVAS_GROUP_NAMES } from './envelope-canvas-types';
@@ -57,6 +57,7 @@ export const useEnvelopeCanvasFieldsLayer = ({
   const { stage, pageLayer, scale, pageNumber, unscaledViewport, scaledViewport } = canvas;
   const { fieldGroups: selectedGroups, isTransforming } = selection;
 
+  const pendingSelection = useRef<string[]>([]);
   const pending = useEnvelopeCanvasPendingCreation({ canvas, nodeName: PENDING_FIELD_NODE_NAME });
 
   const localPageFields = useMemo(
@@ -80,6 +81,7 @@ export const useEnvelopeCanvasFieldsLayer = ({
       debouncedPageFields.map((field) => ({
         id: field.formId,
         envelopeItemId: field.envelopeItemId,
+        fieldMeta: field.fieldMeta,
         page: field.page,
         positionX: field.positionX,
         positionY: field.positionY,
@@ -181,6 +183,13 @@ export const useEnvelopeCanvasFieldsLayer = ({
    * every render and would otherwise clobber a direct stroke change).
    */
   const syncOverlapHighlight = (fieldGroup: Konva.Group, isOverlapping: boolean) => {
+    const options = fieldGroup.find<Konva.Group>('.field-option');
+    if (options.length) {
+      for (const item of options) {
+        syncOverlapHighlight(item, isOverlapping);
+      }
+      return;
+    }
     const existingHighlight = fieldGroup.findOne('.field-overlap-highlight');
 
     // Skip while a field is actively being dragged/resized. The highlight is driven
@@ -365,6 +374,13 @@ export const useEnvelopeCanvasFieldsLayer = ({
       return;
     }
 
+    if (isTransforming && selectedGroups.length) {
+      for (const group of selectedGroups) {
+        syncOverlapHighlight(group, false);
+      }
+      return;
+    }
+
     reconcileEnvelopeCanvasGroups({
       layer,
       groupName: ENVELOPE_CANVAS_GROUP_NAMES.field,
@@ -372,6 +388,17 @@ export const useEnvelopeCanvasFieldsLayer = ({
       getRenderId: (field) => field.formId,
       render: renderFieldOnLayer,
     });
+
+    if (pendingSelection.current.length > 0) {
+      const ids = pendingSelection.current;
+      pendingSelection.current = [];
+      selection.select(
+        'field',
+        layer.find('.field-group').filter((node) => ids.includes(node.id())),
+      );
+      applyPageItemsVisibility();
+      return;
+    }
 
     const liveSelectedGroups = getLiveEnvelopeCanvasGroups(selectedGroups, isOnPage);
 
@@ -443,17 +470,14 @@ export const useEnvelopeCanvasFieldsLayer = ({
     selection.clear();
   };
 
-  const duplicateSelected = () => {
-    for (const field of getSelectedFields()) {
-      editorFields.duplicateField(field);
-    }
+  const duplicate = (fields: TLocalField[]) => {
+    const copies = editorFields.duplicateFields(fields);
+    pendingSelection.current = copies.map((field) => field.formId);
+    return pendingSelection.current;
   };
 
   const duplicateSelectedOnAllPages = () => {
-    for (const field of getSelectedFields()) {
-      editorFields.duplicateFieldToAllPages(field);
-    }
-
+    editorFields.duplicateFieldsToAllPages(getSelectedFields());
     selection.clear();
   };
 
@@ -485,7 +509,11 @@ export const useEnvelopeCanvasFieldsLayer = ({
     createFromPending,
     clearPending: pending.clearPending,
     deleteSelected,
-    duplicateSelected,
+    duplicate,
+    selectAfterMove: (items: TLocalField[]) => {
+      pendingSelection.current = items.map((field) => field.formId);
+    },
+    getSelectedFields,
     duplicateSelectedOnAllPages,
     changeSelectedRecipient,
     changeSelectedType,

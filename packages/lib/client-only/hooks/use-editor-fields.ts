@@ -9,10 +9,9 @@ import { useToast } from '@documenso/ui/primitives/use-toast';
 import { useLingui } from '@lingui/react/macro';
 import type { Field } from '@prisma/client';
 import { FieldType } from '@prisma/client';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { isDeepEqual } from 'remeda';
 import { z } from 'zod';
-import { EDITOR_DUPLICATE_ITEM_OFFSET } from '../../constants/envelope-editor';
 import {
   type EditorFieldChanges,
   type EditorFieldUpdate,
@@ -61,8 +60,10 @@ type UseEditorFieldsResponse = {
   removeFieldsByFormId: (formIds: string[]) => void;
   updateFieldByFormId: (formId: string, updates: EditorFieldUpdates) => void;
   updateFieldsByFormId: (fieldUpdates: EditorFieldUpdate[]) => void;
-  duplicateField: (field: TLocalField) => TLocalField;
-  duplicateFieldToAllPages: (field: TLocalField) => TLocalField[];
+  duplicateFields: (fields: TLocalField[]) => TLocalField[];
+  duplicateFieldsToAllPages: (fields: TLocalField[]) => void;
+  undo: () => void;
+  redo: () => void;
 
   // Field utilities
   getFieldByFormId: (formId: string) => TLocalField | undefined;
@@ -78,6 +79,9 @@ type UseEditorFieldsResponse = {
 export const useEditorFields = ({ envelope, handleFieldsUpdate }: EditorFieldsProps): UseEditorFieldsResponse => {
   const { t } = useLingui();
   const { toast } = useToast();
+
+  const undoStack = useRef<TLocalField[][]>([]);
+  const redoStack = useRef<TLocalField[][]>([]);
 
   const [selectedRecipientId, setSelectedRecipientId] = useState<number | null>(null);
 
@@ -158,7 +162,7 @@ export const useEditorFields = ({ envelope, handleFieldsUpdate }: EditorFieldsPr
    */
   const applyFieldChanges = useCallback(
     ({ fieldUpdates = [], newFields = [], removedFormIds = [] }: EditorFieldChanges): TLocalField[] => {
-      const previousFields = fieldsArray.getItems();
+      const previousFields = [...fieldsArray.getItems()];
 
       const previousFieldsByFormId = new Map(previousFields.map((field) => [field.formId, field]));
 
@@ -242,6 +246,11 @@ export const useEditorFields = ({ envelope, handleFieldsUpdate }: EditorFieldsPr
       fieldsArray.appendItems(appendedFields, { shouldTriggerChange: false });
 
       if (updatedFields.length > 0 || removedFormIdSet.size > 0 || appendedFields.length > 0) {
+        undoStack.current.push(previousFields);
+        if (undoStack.current.length > 50) {
+          undoStack.current.shift();
+        }
+        redoStack.current = [];
         fieldsArray.triggerChange();
       }
 
@@ -320,6 +329,8 @@ export const useEditorFields = ({ envelope, handleFieldsUpdate }: EditorFieldsPr
         (groupId) => hasGroupValidation(previousFields, groupId) && !hasGroupValidation(reconciledFields, groupId),
       );
 
+      undoStack.current = [];
+      redoStack.current = [];
       fieldsArray.resetForm(reconciledFields);
 
       // A group which lost every field has nothing left to explain.
@@ -373,42 +384,40 @@ export const useEditorFields = ({ envelope, handleFieldsUpdate }: EditorFieldsPr
     [updateFieldsByFormId],
   );
 
-  const duplicateField = useCallback(
-    (field: TLocalField): TLocalField => {
-      const newField: TLocalField = {
-        ...structuredClone(field),
-        id: undefined,
-        formId: createLocalFormId(),
-        positionX: field.positionX + EDITOR_DUPLICATE_ITEM_OFFSET,
-        positionY: field.positionY + EDITOR_DUPLICATE_ITEM_OFFSET,
-      };
+  const duplicateFields = (fields: TLocalField[]) => {
+    const newFields = fields.map((field) => ({
+      ...structuredClone(field),
+      id: undefined,
+      formId: createLocalFormId(),
+    }));
 
-      const reconciledFields = applyFieldChanges({ newFields: [newField] });
+    const newIds = new Set(newFields.map((field) => field.formId));
+    return applyFieldChanges({ newFields }).filter((field) => newIds.has(field.formId));
+  };
 
-      return reconciledFields.find((reconciledField) => reconciledField.formId === newField.formId) ?? newField;
-    },
-    [applyFieldChanges],
-  );
+  const duplicateFieldsToAllPages = (fields: TLocalField[]) => {
+    duplicateFields(fields.flatMap((field) => getOtherPageNumbers(field.page).map((page) => ({ ...field, page }))));
+  };
 
-  const duplicateFieldToAllPages = useCallback(
-    (field: TLocalField): TLocalField[] => {
-      const newFields = getOtherPageNumbers(field.page).map(
-        (page): TLocalField => ({
-          ...structuredClone(field),
-          id: undefined,
-          formId: createLocalFormId(),
-          page,
-        }),
-      );
+  const restore = (from: TLocalField[][], to: TLocalField[][]) => {
+    const snapshot = from.pop();
+    if (!snapshot) {
+      return;
+    }
 
-      const newFormIds = new Set(newFields.map((newField) => newField.formId));
+    const current = fieldsArray.getItems();
+    const live = new Map(current.map((field) => [field.formId, field]));
+    to.push([...current]);
+    const restored = snapshot.map((field) => {
+      const existing = live.get(field.formId);
+      const sameIdentity = existing?.type === field.type && existing.recipientId === field.recipientId;
+      return { ...field, id: sameIdentity ? existing.id : undefined };
+    });
 
-      const reconciledFields = applyFieldChanges({ newFields });
-
-      return reconciledFields.filter((reconciledField) => newFormIds.has(reconciledField.formId));
-    },
-    [applyFieldChanges],
-  );
+    fieldsArray.setSelected(null);
+    fieldsArray.replaceItems(restored);
+    fieldsArray.triggerChange();
+  };
 
   const getFieldMetaRewriteCount = useCallback(
     (formId: string) => fieldMetaRewriteCounts[formId] ?? 0,
@@ -429,8 +438,10 @@ export const useEditorFields = ({ envelope, handleFieldsUpdate }: EditorFieldsPr
     removeFieldsByFormId,
     updateFieldByFormId,
     updateFieldsByFormId,
-    duplicateField,
-    duplicateFieldToAllPages,
+    duplicateFields,
+    duplicateFieldsToAllPages,
+    undo: () => restore(undoStack.current, redoStack.current),
+    redo: () => restore(redoStack.current, undoStack.current),
 
     // Field utilities
     getFieldByFormId: fieldsArray.findItem,

@@ -164,9 +164,27 @@ const ZHideOptionLabels = z
   .nullish()
   .describe('Whether to hide the text next to each option when rendering the field.');
 
+const ZOptionFraction = z.number().min(0).max(1);
+export const ZOptionLayout = z
+  .object({
+    freeform: z.boolean(),
+    spacing: z.number().positive().finite(),
+    boxes: z.array(
+      z.object({
+        id: z.number(),
+        x: ZOptionFraction,
+        y: ZOptionFraction,
+        width: ZOptionFraction,
+        height: ZOptionFraction,
+      }),
+    ),
+  })
+  .optional();
+
 export const ZRadioFieldMeta = ZBaseFieldMeta.extend({
   type: z.literal('radio'),
   hideLabel: ZHideOptionLabels,
+  optionLayout: ZOptionLayout,
   values: z
     .array(
       z.object({
@@ -184,6 +202,7 @@ export type TRadioFieldMeta = z.infer<typeof ZRadioFieldMeta>;
 export const ZCheckboxFieldMeta = ZBaseFieldMeta.extend({
   type: z.literal('checkbox'),
   hideLabel: ZHideOptionLabels,
+  optionLayout: ZOptionLayout,
   values: z
     .array(
       z.object({

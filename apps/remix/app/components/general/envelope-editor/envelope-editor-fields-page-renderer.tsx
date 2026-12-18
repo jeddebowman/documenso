@@ -7,7 +7,10 @@ import {
 import { useCurrentOrganisation } from '@documenso/lib/client-only/providers/organisation';
 import { EnvelopeContentType } from '@documenso/lib/types/envelope-content-meta';
 import { getContentTransformerConfig } from '@documenso/lib/universal/content-renderer/content-geometry';
-import { DEFAULT_TRANSFORMER_SELECTION_CONFIG } from '@documenso/lib/universal/konva/transformer';
+import {
+  DEFAULT_TRANSFORMER_SELECTION_CONFIG,
+  MOVE_ONLY_TRANSFORMER_SELECTION_CONFIG,
+} from '@documenso/lib/universal/konva/transformer';
 import { canContentBeChanged } from '@documenso/lib/utils/envelope';
 import { resolveEnvelopeContentLimits } from '@documenso/lib/utils/envelope-content';
 import { useLingui } from '@lingui/react/macro';
@@ -22,7 +25,6 @@ import {
   EnvelopeCanvasActionButtonGroup,
 } from './canvas/envelope-canvas-action-bar';
 import { EnvelopeCanvasContentActions } from './canvas/envelope-canvas-content-actions';
-import { EnvelopeCanvasFieldActionButtons } from './canvas/envelope-canvas-field-action-buttons';
 import { EnvelopeCanvasPendingContentMenu } from './canvas/envelope-canvas-pending-content-menu';
 import { EnvelopeCanvasPendingFieldMenu } from './canvas/envelope-canvas-pending-field-menu';
 import type {
@@ -31,6 +33,7 @@ import type {
   EnvelopeCanvasSelectionKind,
 } from './canvas/envelope-canvas-types';
 import { ENVELOPE_CANVAS_GROUP_NAMES } from './canvas/envelope-canvas-types';
+import { FieldCanvas } from './canvas/field-canvas';
 import { useEnvelopeCanvasContentsLayer } from './canvas/use-envelope-canvas-contents-layer';
 import { useEnvelopeCanvasFieldsLayer } from './canvas/use-envelope-canvas-fields-layer';
 import { useEnvelopeCanvasLineAnchors } from './canvas/use-envelope-canvas-line-anchors';
@@ -91,7 +94,9 @@ export const EnvelopeEditorFieldsPageRenderer = ({ pageData }: { pageData: PageR
   const selection = useEnvelopeCanvasSelection({
     getTransformerConfig: (kind, groups) => {
       if (kind === 'field') {
-        return DEFAULT_TRANSFORMER_SELECTION_CONFIG;
+        return groups.some((group) => group.findOne('.field-option'))
+          ? MOVE_ONLY_TRANSFORMER_SELECTION_CONFIG
+          : DEFAULT_TRANSFORMER_SELECTION_CONFIG;
       }
 
       const selectedContents = groups.map((group) => editorContents.getContentByFormId(group.id()));
@@ -242,19 +247,6 @@ export const EnvelopeEditorFieldsPageRenderer = ({ pageData }: { pageData: PageR
 
   return (
     <>
-      {currentSelection?.kind === 'field' && (
-        <EnvelopeCanvasActionBar nodes={currentSelection.groups} hidden={isTransforming}>
-          <EnvelopeCanvasFieldActionButtons
-            selectedFieldFormIds={currentSelection.groups.map((group) => group.id())}
-            onDuplicate={fields.duplicateSelected}
-            onDuplicateOnAllPages={fields.duplicateSelectedOnAllPages}
-            onDelete={fields.deleteSelected}
-            onChangeRecipient={fields.changeSelectedRecipient}
-            onChangeFieldType={fields.changeSelectedType}
-          />
-        </EnvelopeCanvasActionBar>
-      )}
-
       {currentSelection?.kind === 'content' && (
         <EnvelopeCanvasActionBar nodes={currentSelection.groups} hidden={isTransforming || lineAnchors.isDragging}>
           <EnvelopeCanvasActionButtonGroup>
@@ -287,7 +279,14 @@ export const EnvelopeEditorFieldsPageRenderer = ({ pageData }: { pageData: PageR
       )}
 
       {/* The element Konva will inject it's canvas into. */}
-      <div className="konva-container absolute inset-0 z-10 w-full" ref={konvaContainer}></div>
+      <FieldCanvas
+        canvas={canvas}
+        container={konvaContainer}
+        selection={selection}
+        fields={fields}
+        enabled={selectedEditorTab === 'fields' && fieldsVisibility === 'visible' && !isPlacingItem}
+        itemId={currentEnvelopeItem.id}
+      />
     </>
   );
 };

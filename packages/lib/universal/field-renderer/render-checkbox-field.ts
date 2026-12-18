@@ -1,9 +1,9 @@
 import Konva from 'konva';
 import { match } from 'ts-pattern';
-
 import { DEFAULT_STANDARD_FONT_SIZE } from '../../constants/pdf';
 import type { TCheckboxFieldMeta } from '../../types/field-meta';
 import { parseCheckboxCustomText } from '../../utils/fields';
+import { arrangeOptions } from './arrange-options';
 import {
   createFieldHoverInteraction,
   konvaTextFill,
@@ -211,7 +211,9 @@ export const renderCheckboxFieldElement = (field: FieldToRender, options: Render
     }
   });
 
-  if (color !== 'readOnly' && mode !== 'export') {
+  if (checkboxMeta?.hideLabel || checkboxMeta?.optionLayout) {
+    arrangeOptions(fieldGroup, fieldRect, checkboxMeta, options);
+  } else if (color !== 'readOnly' && mode !== 'export') {
     createFieldHoverInteraction({ fieldGroup, fieldRect, options });
   }
 

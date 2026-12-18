@@ -21,6 +21,7 @@ import {
   type TSignatureFieldMeta,
   type TTextFieldMeta,
 } from '@documenso/lib/types/field-meta';
+import { layoutOptions } from '@documenso/lib/universal/field-renderer/option-layout';
 import { getEnvelopeItemPermissions } from '@documenso/lib/utils/envelope';
 import { validateFieldGroup } from '@documenso/lib/utils/field-groups';
 import { getOverlappingFieldPairs } from '@documenso/lib/utils/fields-overlap';
@@ -74,6 +75,7 @@ import { EditorFieldSignatureForm } from '~/components/forms/editor/editor-field
 import { EditorFieldTextForm } from '~/components/forms/editor/editor-field-text-form';
 import { EnvelopePdfViewer } from '~/components/general/pdf-viewer/envelope-pdf-viewer';
 import { useCurrentTeam } from '~/providers/team';
+import { FieldCanvasProvider } from './canvas/field-canvas-provider';
 import { ContentImageUploadDialog } from './content-image-upload-dialog';
 import { ContentSettingsFormProvider } from './content-settings-form-provider';
 import { EnvelopeEditorContentDragDrop } from './envelope-editor-content-drag-drop';
@@ -122,7 +124,7 @@ export const EnvelopeEditorFieldsPage = () => {
     setSelectedEditorTab,
   } = useCurrentEnvelopeEditor();
 
-  const { currentEnvelopeItem, setCurrentEnvelopeItem, viewerControls } = useCurrentEnvelopeRender();
+  const { currentEnvelopeItem, setCurrentEnvelopeItem, viewerControls, pageSizes } = useCurrentEnvelopeRender();
 
   const { _ } = useLingui();
 
@@ -166,6 +168,7 @@ export const EnvelopeEditorFieldsPage = () => {
         debouncedLocalFields.map((field) => ({
           id: field.formId,
           envelopeItemId: field.envelopeItemId,
+          fieldMeta: field.fieldMeta,
           page: field.page,
           positionX: field.positionX,
           positionY: field.positionY,
@@ -188,6 +191,15 @@ export const EnvelopeEditorFieldsPage = () => {
     }
 
     // Group reconciliation (syncing shared meta to siblings) is handled by the editor fields hook.
+    const page = pageSizes.get(selectedField.envelopeItemId, selectedField.page);
+    if (
+      page &&
+      (fieldMeta?.type === 'checkbox' || fieldMeta?.type === 'radio') &&
+      (fieldMeta.hideLabel || fieldMeta.optionLayout)
+    ) {
+      editorFields.updateFieldByFormId(selectedField.formId, layoutOptions(selectedField, fieldMeta, page));
+      return;
+    }
     editorFields.updateFieldByFormId(selectedField.formId, { fieldMeta });
   };
 
@@ -415,12 +427,14 @@ export const EnvelopeEditorFieldsPage = () => {
               )}
 
               {currentEnvelopeItem !== null ? (
-                <EnvelopePdfViewer
-                  customPageRenderer={EnvelopeEditorFieldsPageRenderer}
-                  scrollParentRef={scrollableContainerRef}
-                  errorMessage={PDF_VIEWER_ERROR_MESSAGES.editor}
-                  toolbar={allowContents ? ['zoom', 'fields', 'contents'] : ['zoom', 'fields']}
-                />
+                <FieldCanvasProvider scrollParent={scrollableContainerRef}>
+                  <EnvelopePdfViewer
+                    customPageRenderer={EnvelopeEditorFieldsPageRenderer}
+                    scrollParentRef={scrollableContainerRef}
+                    errorMessage={PDF_VIEWER_ERROR_MESSAGES.editor}
+                    toolbar={allowContents ? ['zoom', 'fields', 'contents'] : ['zoom', 'fields']}
+                  />
+                </FieldCanvasProvider>
               ) : (
                 <div className="flex flex-col items-center justify-center py-32">
                   <FileTextIcon className="h-10 w-10 text-muted-foreground" />
